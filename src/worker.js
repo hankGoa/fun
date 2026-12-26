@@ -119,14 +119,20 @@ export default {
          const generated = [];
          for (let i=0;i<slides.length;i++) {
            const s=slides[i];
-           try {
-             const buf=await makeImage(env,s.visualPrompt);
-             const bytes=new Uint8Array(buf);
-             let binary="";
-             for(let j=0;j<bytes.length;j+=0x8000) binary+=String.fromCharCode(...bytes.subarray(j,j+0x8000));
-             s.imageData="data:image/png;base64,"+btoa(binary);
-             s.imageStatus="generated";
-           } catch(e) { s.imageData=null; s.imageStatus="unavailable"; s.imageError=String(e.message||e).slice(0,180); }
+           for (const section of s.sections) {
+             try {
+               const buf=await makeImage(env,section.visualPrompt);
+               const bytes=new Uint8Array(buf);
+               let binary="";
+               for(let j=0;j<bytes.length;j+=0x8000) binary+=String.fromCharCode(...bytes.subarray(j,j+0x8000));
+               section.imageData="data:image/png;base64,"+btoa(binary);
+               section.imageStatus="generated";
+             } catch(e) {
+               section.imageData=null;
+               section.imageStatus="unavailable";
+               section.imageError=String(e.message||e).slice(0,120);
+             }
+           }
            generated.push(s);
          }
          return json({slides:generated, generatedAt:new Date().toISOString(), note:"Financial text is overlaid in the browser to keep figures legible. Check all figures against primary sources before publishing."});
