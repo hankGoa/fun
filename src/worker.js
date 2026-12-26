@@ -61,7 +61,18 @@ async function planSlides(env, script, maxSlides) {
     const raw=typeof result?.response==="string"?result.response:typeof result?.result==="string"?result.result:typeof result?.choices?.[0]?.message?.content==="string"?result.choices[0].message.content:"";
     if(raw){const a=raw.indexOf("{"),b=raw.lastIndexOf("}");if(a>=0&&b>a){try{items=JSON.parse(raw.slice(a,b+1)).slides;}catch{}}}
   }
-  return normalizeSlides(items||[],maxSlides);
+  if (!Array.isArray(items) || !items.length) {
+    // Deterministic fallback: retain the user's own script instead of failing when the model omits structured sections.
+    const chunks=script.split(/(?<=[.!?।])\\s+|\\n+/).map(x=>clean(x,180)).filter(x=>x.length>12);
+    const detail=chunks.slice(0,4);
+    items=[{title:"Market Update",kicker:"FROM YOUR SCRIPT",sections:(detail.length?detail:[clean(script,180)]).map((line,i)=>({
+      category:["MARKET UPDATE","KEY DEVELOPMENT","STOCK WATCH","INVESTOR FOCUS"][i]||"MARKET UPDATE",
+      headline:line.slice(0,85),
+      detail:line,
+      visualPrompt:"Editorial photograph illustrating: "+line.slice(0,180)
+    }))}];
+  }
+  return normalizeSlides(items,maxSlides);
 }
 function normalizeSlides(items, maxSlides) {
   const slides=(Array.isArray(items)?items:[]).slice(0,maxSlides).map((s,i)=>{
