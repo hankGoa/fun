@@ -85,6 +85,35 @@ ${script}`;
       visualPrompt:"Editorial photograph illustrating: "+line.slice(0,180)
     }))}];
   }
+  // Reject presenter copy even when the model ignores the editorial instructions.
+  const isIntro = value => /namaskar|नमस्कार|स्वागत है|welcome to|hello friends|hi friends|doston|दोस्तों|aaj hum|आज हम|video ko|वीडियो को|like and subscribe|subscribe kare|अंत तक|end tak|informative episode|शानदार और इन्फॉर्मेटिव/i.test(String(value||""));
+  items = items.map(slide => ({
+    ...slide,
+    sections: (Array.isArray(slide.sections)?slide.sections:[]).filter(p =>
+      !isIntro([p.category,p.headline,p.detail].join(" ")) &&
+      !/^(market development|key market development|market update|news update)$/i.test(clean(p.headline,100))
+    )
+  }));
+  // If the model returns only an introduction or one generic card, derive cards from
+  // factual sentences in the user's source rather than filling with invented filler.
+  const usable = (items[0]?.sections||[]);
+  if (usable.length < 2) {
+    const sentences = script.split(/(?<=[.!?।])\\s+|\\n+/)
+      .map(x=>clean(x,260)).filter(x=>x.length>28 && !isIntro(x) &&
+        !/^(namaskar|नमस्कार|welcome|स्वागत|hello|subscribe|like)/i.test(x));
+    const facts = sentences.filter(x=>/\\d|%|₹|\\b(nifty|sensex|bank nifty|bse|nse|stock|shares|market|solar|ev|ipo|buyback|rupee|fii|dii|company|ltd|limited|profit|loss|revenue|results|earnings|gold|silver|crude|rate|rbi|sebi)\\b|शेयर|बाजार|गिरावट|तेजी|करोड़|लाख|रुपये|निवेशक|कंपनी|मुनाफा|घाटा|निफ्टी|सेंसेक्स|विदेशी निवेशक/i.test(x));
+    if (facts.length > usable.length) {
+      const categories=["MARKET MOVE","STOCK WATCH","SECTOR UPDATE","INVESTOR FLOW"];
+      items[0] = {...(items[0]||{}),title:"Indian Stock Market Today",kicker:"FUNDiN INVESTMENT",
+        sections:facts.slice(0,4).map((line,i)=>({
+          category:categories[i]||"MARKET NEWS",
+          headline:line.length>78?line.slice(0,75).replace(/\\s+\\S*$/,"")+"…":line,
+          detail:line,
+          visualPrompt:"A specific realistic editorial photograph illustrating this financial news fact: "+line+". Use relevant Indian stock exchange, industry, company facility, product, solar panels, electric vehicle, currency or trading floor imagery as appropriate. No presenter, no portrait, no text."
+        }))
+      };
+    }
+  }
   return normalizeSlides(items,maxSlides);
 }
 function normalizeSlides(items, maxSlides) {
@@ -190,9 +219,9 @@ async function makeImage(env, prompt) {
   const fullPrompt = `${STYLE_GUIDE}
 Create a single premium editorial photograph, NOT an infographic and NOT a collage.
 News subject: ${clean(prompt, 700)}.
-Visual direction: authentic Indian business and financial journalism, a specific recognizable real-world scene, natural human expressions where relevant, believable Indian locations and details, premium Reuters/Bloomberg-style editorial photography, sophisticated composition, controlled cinematic lighting, crisp focal subject, realistic materials and skin, subtle depth of field.
+Visual direction: authentic Indian business and financial journalism, show the actual company, product, industrial facility, exchange building, solar farm, EV, currency, commodity or market environment relevant to the news. Prefer objects, architecture, products and real-world business scenes over people. Never show a news presenter, talking-head portrait, generic businessman or random person unless the factual story is specifically about that person. Premium Reuters/Bloomberg-style editorial photography, sophisticated composition, controlled cinematic lighting, crisp focal subject, realistic materials, subtle depth of field.
 Composition: landscape 16:9, one dominant subject, clear visual hierarchy, leave some uncluttered negative space, avoid tiny objects and busy backgrounds.
-Strict exclusions: no text, no letters, no numbers, no fake charts, no logos, no watermark, no borders, no UI, no split-screen, no four-panel layout, no generic stock-photo handshake, no random money flying in the air.`;
+Strict exclusions: no text, no letters, no numbers, no fake charts, no logos, no watermark, no borders, no UI, no split-screen, no collage, no four-panel layout, no news presenter, no talking-head portrait, no generic businessman, no random person, no generic stock-photo handshake, no random money flying in the air.`;
   const errors = [];
   // Quality-first primary: FLUX.2 Dev supports more inference steps and is documented
   // by Cloudflare as its high-fidelity, highly realistic image model.
