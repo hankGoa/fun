@@ -31,17 +31,70 @@ try{const data=await api('/api/generate',{script,maxSlides:Number($('max').value
 catch(e){$('error').textContent=e.message;}finally{$('generate').disabled=false;$('status').style.display='none'}};
 function rounded(ctx,x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.stroke();}
 async function renderSlides(){const holder=$('slides');holder.innerHTML='';for(let i=0;i<currentSlides.length;i++){const s=currentSlides[i],card=document.createElement('article');card.className='slide';const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;card.appendChild(canvas);const foot=document.createElement('div');foot.className='slidefoot';foot.innerHTML=`<span>SLIDE ${String(i+1).padStart(2,'0')} · ${esc(s.title)}</span><button>Download PNG</button>`;foot.querySelector('button').onclick=()=>downloadCanvas(canvas,`FunDin_Slide_${String(i+1).padStart(2,'0')}.png`);card.appendChild(foot);holder.appendChild(card);await paint(canvas,s,i+1,currentSlides.length);}}
-async function paint(c,s,n,total){const x=c.getContext('2d'),w=1920,h=1080,accent='#00dcff';x.fillStyle='#050812';x.fillRect(0,0,w,h);let g=x.createRadialGradient(250,120,20,450,350,900);g.addColorStop(0,'#102d4d');g.addColorStop(1,'#050812');x.fillStyle=g;x.fillRect(0,0,w,h);
-if(s.imageData){const im=new Image();im.src=s.imageData;await new Promise(r=>{im.onload=r;im.onerror=r});if(im.width){x.save();x.globalAlpha=.35;x.drawImage(im,0,0,w,h);x.restore();}}
-x.strokeStyle=accent;x.lineWidth=4;x.shadowColor=accent;x.shadowBlur=20;x.strokeRect(20,20,w-40,h-40);x.shadowBlur=0;
-x.fillStyle='#00dcff';x.font='bold 27px Arial';x.fillText('FUNDIN INVESTMENT',95,100);
-x.fillStyle='#fff';x.font='bold 24px Arial';x.fillText(String(n).padStart(2,'0'),65,165);
-x.strokeStyle=accent;x.lineWidth=3;x.beginPath();x.moveTo(90,195);x.lineTo(1830,195);x.stroke();
-x.fillStyle='#00dcff';x.font='bold 25px Arial';x.fillText((s.kicker||'MARKET UPDATE').toUpperCase(),95,260);
-x.fillStyle='#fff';x.font='bold 65px "Noto Sans Devanagari",Arial,sans-serif';wrapText(x,s.title,95,355,1650,78,2);
-x.fillStyle='#081321';x.strokeStyle='#00dcff';x.lineWidth=3;x.shadowColor='#00dcff';x.shadowBlur=16;rounded(x,80,420,1760,500,25);x.shadowBlur=0;
-const bullets=s.bullets||[];let y=510;for(const b of bullets){x.fillStyle=accent;x.beginPath();x.arc(140,y-12,11,0,Math.PI*2);x.fill();x.fillStyle='#fff';x.font='bold 39px "Noto Sans Devanagari",Arial,sans-serif';const lines=wrapText(x,b,185,y,1570,52,2);y+=Math.max(105,lines*57);if(y>860)break;}
-x.fillStyle='#9bb0c8';x.font='22px Arial';x.fillText('MARKET INSIGHTS  •  DATA  •  ANALYSIS',95,1000);x.fillStyle=accent;x.font='bold 24px Arial';x.fillText(`SLIDE ${n} / ${total}`,1630,1000);}
+async function paint(c,s,n,total){
+ const x=c.getContext('2d'),w=1920,h=1080;
+ const palette=['#ff3158','#16d96b','#2674ff','#ffd51f'];
+ const dark=['#310817','#07321d','#071b48','#3a2b00'];
+ x.fillStyle='#03050c';x.fillRect(0,0,w,h);
+ let bg=x.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#07152b');bg.addColorStop(.55,'#030711');bg.addColorStop(1,'#10051b');x.fillStyle=bg;x.fillRect(0,0,w,h);
+ // Energetic editorial frame
+ x.strokeStyle='#00dcff';x.lineWidth=7;x.shadowColor='#00dcff';x.shadowBlur=18;x.strokeRect(18,18,w-36,h-36);x.shadowBlur=0;
+ x.fillStyle='#fff';x.font='italic 900 66px "Noto Sans Devanagari",Arial,sans-serif';
+ x.fillText('MARKET UPDATE',65,100);
+ x.fillStyle='#00dcff';x.font='900 58px Arial';x.fillText('— FUNDIN INVESTMENT',650,100);
+ x.fillStyle='#ffe72f';x.font='900 32px Arial';x.fillText(String(n).padStart(2,'0'),65,165);
+ x.fillStyle='#fff';x.font='800 38px "Noto Sans Devanagari",Arial,sans-serif';
+ x.fillText((s.title||'INDIAN STOCK MARKET').slice(0,52),150,165);
+ x.strokeStyle='#00dcff';x.lineWidth=5;x.beginPath();x.moveTo(65,190);x.lineTo(1855,190);x.stroke();
+ const sections=(s.sections||[]).slice(0,4);
+ const top=215,rowH=180,gap=13,left=65,labelW=300,imgW=620,rightW=850;
+ for(let i=0;i<4;i++){
+   const p=sections[i]||{category:'MARKET UPDATE',headline:'',detail:'',imageData:null};
+   const y=top+i*(rowH+gap),col=palette[i],shade=dark[i];
+   // row frame and colored glow
+   x.save();x.shadowColor=col;x.shadowBlur=13;x.strokeStyle=col;x.lineWidth=5;
+   x.beginPath();x.roundRect(left,y,1790,rowH,28);x.stroke();x.restore();
+   // category block
+   x.save();x.fillStyle=shade;x.beginPath();x.roundRect(left+8,y+8,labelW-12,rowH-16,22);x.fill();
+   x.strokeStyle=col;x.lineWidth=4;x.beginPath();x.roundRect(left+8,y+8,labelW-12,rowH-16,22);x.stroke();
+   x.fillStyle=col;x.font='italic 900 35px "Noto Sans Devanagari",Arial,sans-serif';
+   drawFit(x,p.category||'MARKET UPDATE',left+30,y+68,labelW-55,42,2);
+   x.fillStyle='#fff';x.font='900 24px Arial';x.fillText('0'+(i+1),left+28,y+145);
+   x.restore();
+   // image area
+   const ix=left+labelW+8,iy=y+8,iw=imgW-16,ih=rowH-16;
+   x.save();x.beginPath();x.roundRect(ix,iy,iw,ih,18);x.clip();
+   x.fillStyle='#101b2c';x.fillRect(ix,iy,iw,ih);
+   if(p.imageData){
+     const im=new Image();im.src=p.imageData;
+     await new Promise(resolve=>{im.onload=resolve;im.onerror=resolve});
+     if(im.complete&&im.naturalWidth)x.drawImage(im,ix,iy,iw,ih);
+   } else {
+     const g=x.createLinearGradient(ix,iy,ix+iw,iy+ih);g.addColorStop(0,shade);g.addColorStop(1,'#07101d');x.fillStyle=g;x.fillRect(ix,iy,iw,ih);
+     x.fillStyle=col;x.globalAlpha=.28;x.font='900 100px Arial';x.fillText('↗',ix+iw/2-40,iy+115);x.globalAlpha=1;
+   }
+   x.restore();
+   // detail area
+   const tx=ix+imgW+2,tw=rightW-20;
+   x.fillStyle='#02050d';x.fillRect(tx,y+7,tw,rowH-14);
+   x.fillStyle=col;x.beginPath();x.arc(tx+28,y+43,10,0,Math.PI*2);x.fill();
+   x.fillStyle='#fff';x.font='900 31px "Noto Sans Devanagari",Arial,sans-serif';
+   drawFit(x,p.headline||'Key market development',tx+52,y+54,tw-72,36,2);
+   x.fillStyle='#f5f7ff';x.font='bold 25px "Noto Sans Devanagari",Arial,sans-serif';
+   drawFit(x,p.detail||'',tx+28,y+105,tw-55,31,2);
+ }
+ // footer brand and slide progress
+ x.fillStyle='#fff';x.font='900 34px Arial';x.fillText('↗ FunDin Investment',65,1030);
+ x.fillStyle='#ffe72f';x.font='900 28px "Noto Sans Devanagari",Arial,sans-serif';x.fillText('MARKET • NEWS • ANALYSIS',650,1030);
+ x.fillStyle='#00dcff';x.font='900 30px Arial';x.fillText('SLIDE '+n+' / '+total,1580,1030);
+}
+function drawFit(ctx,text,x,y,maxWidth,lineHeight,maxLines){
+ const words=String(text||'').split(/\\s+/);let line='',lines=[];
+ for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=word;}else line=test;}
+ if(line)lines.push(line);
+ const shown=lines.slice(0,maxLines);
+ shown.forEach((v,i)=>ctx.fillText(v,x,y+i*lineHeight));
+}
 function wrapText(ctx,text,x,y,maxWidth,lineHeight,maxLines=3){const words=String(text).split(/\s+/);let line='',count=0;for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>maxWidth&&line){ctx.fillText(line,x,y);line=word;y+=lineHeight;count++;if(count>=maxLines-1)break;}else line=test;}if(line){ctx.fillText(line,x,y);count++;}return count;}
 function downloadCanvas(c,name){const a=document.createElement('a');a.download=name;a.href=c.toDataURL('image/png');a.click();}
 $('zip').onclick=async()=>{if(!window.JSZip){const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';document.head.appendChild(s);await new Promise((r,j)=>{s.onload=r;s.onerror=j});}const zip=new JSZip();document.querySelectorAll('.slide canvas').forEach((c,i)=>zip.file(`Slide_${String(i+1).padStart(2,'0')}.png`,c.toDataURL('image/png').split(',')[1],{base64:true}));zip.file('slides.json',JSON.stringify(currentSlides.map(({imageData,...s})=>s),null,2));const blob=await zip.generateAsync({type:'blob'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='FunDin_Investment_Slides.zip';a.click();URL.revokeObjectURL(a.href);};
