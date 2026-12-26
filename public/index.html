@@ -58,7 +58,7 @@ async function paint(c,s,n,total){
  // Brand/date masthead
  x.fillStyle='#fff';x.font='900 45px Arial';x.fillText('FunDin',55,65);
  x.fillStyle='#ffe52d';x.font='900 33px Arial';x.fillText('INVESTMENT',55,103);
- x.fillStyle='#ffe52d';x.font='900 29px Arial';x.textAlign='right';x.fillText(String(s.date||new Date().toLocaleDateString('en-IN',{day:'2-digit',month:'long',year:'numeric'})),1860,70);x.textAlign='left';
+ x.fillStyle='#ffe52d';x.font='900 27px Arial';x.textAlign='right';x.fillText(String(s.date||'INDIAN MARKET • DAILY BRIEF'),1860,70);x.textAlign='left';
  // Large editorial headline
  x.fillStyle='#fff';x.font='italic 900 75px "Noto Sans Devanagari",Arial,sans-serif';
  drawFit(x,s.title||'INDIAN STOCK MARKET',55,190,1800,82,1);
