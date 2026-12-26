@@ -38,7 +38,7 @@ async function planSlides(env, script, maxSlides) {
       type:"object",properties:{
         title:{type:"string"},
         kicker:{type:"string"},
-        sections:{type:"array",minItems:1,maxItems:4,items:{
+        sections:{type:"array",minItems:1,maxItems:6,items:{
           type:"object",properties:{
             category:{type:"string"},headline:{type:"string"},detail:{type:"string"},visualPrompt:{type:"string"}
           },required:["category","headline","detail","visualPrompt"]
@@ -51,7 +51,7 @@ EDITORIAL EXTRACTION RULES:
 - Extract only actual news, market movements, company announcements, sector developments, data and investor-relevant facts.
 - IGNORE greetings, presenter introductions, channel welcomes, date announcements, subscribe/like requests, transitions, sign-offs and promotional calls-to-action. Never turn these into a news section.
 - Do not use phrases such as "Namaskar doston", "welcome", "aaj hum", "video ko end tak dekhiye" as headlines or details.
-- Create 3 or 4 distinct sections when the source contains enough factual points; otherwise create only the number of genuine points available. Never pad with generic "Key market development".
+- Create 4 to 6 distinct sections when the source contains enough factual points; otherwise create only the number of genuine points available. Never pad with generic "Key market development".
 - Every section must cover a DIFFERENT factual point in the original script order. No repeated categories, headlines or details.
 - Preserve all stock names, company names, figures, percentages, dates and currency exactly as stated. Do not invent facts or numbers.
 - Each category: concise 2-3 word label. Each headline: concise, specific, maximum 7 words. Each detail: one clear Hindi/Hinglish sentence, maximum 18 words, with key figures preserved.
@@ -105,7 +105,7 @@ ${script}`;
     if (facts.length > usable.length) {
       const categories=["MARKET MOVE","STOCK WATCH","SECTOR UPDATE","INVESTOR FLOW"];
       items[0] = {...(items[0]||{}),title:"Indian Stock Market Today",kicker:"FUNDiN INVESTMENT",
-        sections:facts.slice(0,4).map((line,i)=>({
+        sections:facts.slice(0,6).map((line,i)=>({
           category:categories[i]||"MARKET NEWS",
           headline:line.length>78?line.slice(0,75).replace(/\\s+\\S*$/,"")+"…":line,
           detail:line,
@@ -118,7 +118,7 @@ ${script}`;
 }
 function normalizeSlides(items, maxSlides) {
   const slides=(Array.isArray(items)?items:[]).slice(0,maxSlides).map((s,i)=>{
-    const sections=(Array.isArray(s.sections)?s.sections:[]).slice(0,4).map((p,j)=>({
+    const sections=(Array.isArray(s.sections)?s.sections:[]).slice(0,6).map((p,j)=>({
       category:clean(p.category,35)||["MARKET UPDATE","STOCK WATCH","KEY DEVELOPMENT","INVESTOR FOCUS"][j],
       headline:clean(p.headline,85)||"Market development",
       detail:clean(p.detail,180)||"See the script for full details.",
