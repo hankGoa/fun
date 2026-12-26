@@ -73,7 +73,7 @@ function normalizeSlides(items, maxSlides) {
     }));
     return {title:clean(s.title,100)||`Market Update ${i+1}`,kicker:clean(s.kicker,50)||"INDIAN STOCK MARKET",sections};
   });
-  if(slides.length<3||slides.some(s=>s.sections.length<3)) throw new Error("AI returned incomplete infographic sections. Please retry with a shorter script.");
+  if(slides.length<1||slides.some(s=>s.sections.length<3)) throw new Error("AI returned incomplete infographic sections. Please retry this part with a little more detail.");
   return slides;
 }
 async function makeImage(env, prompt) {
@@ -111,9 +111,9 @@ export default {
      if (url.pathname === "/api/generate" && request.method === "POST") {
        const body = await request.json().catch(()=>({}));
        const script = String(body.script||"").trim();
-       const maxSlides = Math.max(4,Math.min(16,Number(body.maxSlides)||12));
-       if (script.length < 120) return json({error:"Paste a complete script (at least 120 characters)."},400);
-       if (script.length > 40000) return json({error:"Script is too long. Limit: 40,000 characters."},400);
+       const maxSlides = 1;
+       if (script.length < 25) return json({error:"Add a little more detail to this part (at least 25 characters)."},400);
+       if (script.length > 12000) return json({error:"This part is too long. Keep each part under 12,000 characters."},400);
        try {
          const slides = await planSlides(env,script,maxSlides);
          const generated = [];
