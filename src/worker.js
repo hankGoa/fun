@@ -28,7 +28,7 @@ function json(data, status=200, headers={}) {
 }
 function clean(s,n=130) { return String(s||"").replace(/\s+/g," ").trim().slice(0,n); }
 
-const STYLE_GUIDE = `Create a premium Indian financial-news editorial graphic. Dark near-black navy background, electric cyan and violet neon edge lighting, subtle market-chart motifs, crisp high-contrast professional broadcast-news art direction, premium cinematic photography, clean negative space for overlay text. No words, no letters, no numbers, no logos, no watermarks. Wide 16:9 composition.`;
+const STYLE_GUIDE = `Create a photorealistic premium editorial photograph for a leading Indian business-news channel. High-end commercial photography, authentic Indian financial-market context, dramatic but natural studio lighting, rich realistic textures, clear focal subject, sophisticated composition, strong depth, crisp details, cinematic color grading, visually striking and specific to the requested news. Compose as a wide 16:9 photograph with the important subject centered and readable when cropped into a horizontal strip. Absolutely no text, typography, letters, numbers, charts with fake values, logos, watermarks, borders, UI, or collage.`;
 
 async function planSlides(env, script, maxSlides) {
   const model = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
@@ -87,20 +87,58 @@ function normalizeSlides(items, maxSlides) {
   if(slides.length<1||slides.some(s=>s.sections.length<1)) throw new Error("AI could not identify a clear news point in this part. Add a little more context and try again.");
   return slides;
 }
-async function makeImage(env, prompt) {
-  const out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
-    prompt: `${STYLE_GUIDE} Subject: ${prompt}`,
-    width: 1024, height: 576, num_steps: 4
-  });
-  if (out instanceof ReadableStream) return await new Response(out).arrayBuffer();
-  if (out?.image) {
-    const raw = atob(out.image);
-    const bytes = new Uint8Array(raw.length);
-    for(let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
-    return bytes.buffer;
+async function imageDataUri(out) {
+  if (out?.image && typeof out.image === "string") {
+    // Workers AI FLUX image models return JPEG bytes encoded as base64.
+    return "data:image/jpeg;base64," + out.image;
   }
-  if (out instanceof ArrayBuffer) return out;
+  if (out instanceof ReadableStream) {
+    const buffer = await new Response(out).arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    let binary = "";
+    for (let i=0;i<bytes.length;i+=0x8000) binary += String.fromCharCode(...bytes.subarray(i,i+0x8000));
+    return "data:image/jpeg;base64," + btoa(binary);
+  }
+  if (out instanceof ArrayBuffer) {
+    const bytes = new Uint8Array(out);
+    let binary = "";
+    for (let i=0;i<bytes.length;i+=0x8000) binary += String.fromCharCode(...bytes.subarray(i,i+0x8000));
+    return "data:image/jpeg;base64," + btoa(binary);
+  }
   throw new Error("Image model returned an unsupported response.");
+}
+async function makeImage(env, prompt) {
+  const fullPrompt = `${STYLE_GUIDE} Specific subject and scene: ${clean(prompt, 500)}. Avoid generic stock-photo clichés; make the visual unmistakably about this exact company, sector, event, or market concept without inventing readable brand marks.`;
+  // Primary: newer FLUX.2 Klein 4B. It runs at a fixed four steps and uses multipart input.
+  try {
+    const form = new FormData();
+    form.append("prompt", fullPrompt);
+    form.append("width", "768");
+    form.append("height", "432");
+    form.append("seed", String(Math.floor(Math.random() * 2147483647)));
+    const serialized = new Response(form);
+    const out = await env.AI.run("@cf/black-forest-labs/flux-2-klein-4b", {
+      multipart: {
+        body: serialized.body,
+        contentType: serialized.headers.get("content-type")
+      }
+    });
+    return await imageDataUri(out);
+  } catch (primaryError) {
+    // Secondary: FLUX.1 Schnell remains a lightweight fallback on the same free Workers AI allocation.
+    try {
+      const out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
+        prompt: fullPrompt,
+        width: 768,
+        height: 432,
+        num_steps: 4,
+        seed: Math.floor(Math.random() * 2147483647)
+      });
+      return await imageDataUri(out);
+    } catch (fallbackError) {
+      throw new Error("Both image models failed. FLUX.2: " + String(primaryError.message || primaryError).slice(0,100) + "; FLUX.1: " + String(fallbackError.message || fallbackError).slice(0,100));
+    }
+  }
 }
 
 export default {
@@ -132,11 +170,7 @@ export default {
            const s=slides[i];
            for (const section of s.sections) {
              try {
-               const buf=await makeImage(env,section.visualPrompt);
-               const bytes=new Uint8Array(buf);
-               let binary="";
-               for(let j=0;j<bytes.length;j+=0x8000) binary+=String.fromCharCode(...bytes.subarray(j,j+0x8000));
-               section.imageData="data:image/png;base64,"+btoa(binary);
+               section.imageData=await makeImage(env,section.visualPrompt);
                section.imageStatus="generated";
              } catch(e) {
                section.imageData=null;
