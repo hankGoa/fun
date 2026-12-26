@@ -134,14 +134,57 @@ async function runFluxMultipart(env, model, prompt, options={}) {
   if (options.steps) form.append("steps", String(options.steps));
   if (options.guidance) form.append("guidance", String(options.guidance));
   form.append("seed", String(Math.floor(Math.random() * 2147483647)));
-  const serialized = new Response(form);
+  // Cloudflare's documented multipart binding pattern uses a Request body.
+  const serialized = new Request("https://workers-ai-multipart.invalid/", { method:"POST", body:form });
   const out = await env.AI.run(model, {
     multipart: {
       body: serialized.body,
-      contentType: serialized.headers.get("content-type")
+      contentType: serialized.headers.get("content-type") || "multipart/form-data"
     }
   });
   return await imageDataUri(out);
+}
+function stripHtml(value) {
+  return String(value||"").replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/\\s+/g," ").trim();
+}
+async function commonsImage(prompt) {
+  const terms=clean(prompt,180).replace(/[^a-zA-Z0-9\\s-]/g," ").split(/\\s+/).filter(w=>w.length>2).slice(0,9).join(" ");
+  if(!terms) throw new Error("No useful search terms for photo fallback.");
+  const api=new URL("https://commons.wikimedia.org/w/api.php");
+  api.searchParams.set("action","query");
+  api.searchParams.set("generator","search");
+  api.searchParams.set("gsrsearch", "filetype:bitmap "+terms);
+  api.searchParams.set("gsrnamespace","6");
+  api.searchParams.set("gsrlimit","10");
+  api.searchParams.set("prop","imageinfo");
+  api.searchParams.set("iiprop","url|mime|size|extmetadata");
+  api.searchParams.set("iiurlwidth","1200");
+  api.searchParams.set("format","json");
+  const search=await fetch(api.toString(),{headers:{"User-Agent":"FunDinAI/1.0 (financial infographic generator)"}});
+  if(!search.ok) throw new Error("Wikimedia Commons search failed ("+search.status+").");
+  const data=await search.json();
+  const pages=Object.values(data?.query?.pages||{});
+  const allowed=pages.map(p=>({page:p,info:p.imageinfo?.[0]})).filter(x=>{
+    const info=x.info,license=stripHtml(info?.extmetadata?.LicenseShortName?.value||"").toLowerCase();
+    return info && /^image\\/(jpeg|png|webp)$/i.test(info.mime||"") && (info.width||0)>=800 &&
+      (license.includes("cc by") || license.includes("cc0") || license.includes("public domain") || license.startsWith("pd"));
+  });
+  for(const item of allowed.slice(0,5)){
+    const info=item.info, imageUrl=info.thumburl||info.url;
+    if(!imageUrl) continue;
+    try{
+      const response=await fetch(imageUrl,{headers:{"User-Agent":"FunDinAI/1.0"}});
+      if(!response.ok) continue;
+      const bytes=new Uint8Array(await response.arrayBuffer());
+      if(bytes.length<12000 || bytes.length>8*1024*1024) continue;
+      const artist=stripHtml(info.extmetadata?.Artist?.value||info.extmetadata?.Credit?.value||"Unknown author");
+      const license=stripHtml(info.extmetadata?.LicenseShortName?.value||"License details");
+      const title=String(item.page.title||"").replace(/^File:/,"");
+      const sourcePage="https://commons.wikimedia.org/wiki/"+encodeURIComponent(title.replace(/ /g,"_"));
+      return {data:bytesToDataUri(bytes),credit:artist+" · "+license,source:sourcePage};
+    }catch{}
+  }
+  throw new Error("No suitably licensed, high-resolution Commons photograph matched this topic.");
 }
 async function makeImage(env, prompt) {
   const fullPrompt = `${STYLE_GUIDE}
@@ -176,6 +219,12 @@ Strict exclusions: no text, no letters, no numbers, no fake charts, no logos, no
   } catch (e) {
     errors.push("FLUX.2 Klein 4B: " + String(e.message || e).slice(0, 100));
   }
+  try {
+    const photo=await commonsImage(prompt);
+    return {imageData:photo.data,imageCredit:photo.credit,imageSource:photo.source,imageProvider:"Wikimedia Commons"};
+  } catch(e) {
+    errors.push("Wikimedia Commons: "+String(e.message||e).slice(0,120));
+  }
   throw new Error(errors.join("; "));
 }
 
@@ -208,7 +257,16 @@ export default {
            const s=slides[i];
            for (const section of s.sections) {
              try {
-               section.imageData=await makeImage(env,section.visualPrompt);
+               const generatedImage=await makeImage(env,section.visualPrompt);
+               if(typeof generatedImage==="string"){
+                 section.imageData=generatedImage;
+                 section.imageProvider="Workers AI";
+               } else {
+                 section.imageData=generatedImage.imageData;
+                 section.imageCredit=generatedImage.imageCredit;
+                 section.imageSource=generatedImage.imageSource;
+                 section.imageProvider=generatedImage.imageProvider;
+               }
                section.imageStatus="generated";
              } catch(e) {
                section.imageData=null;
