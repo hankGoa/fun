@@ -38,7 +38,7 @@ async function planSlides(env, script, maxSlides) {
       type:"object",properties:{
         title:{type:"string"},
         kicker:{type:"string"},
-        sections:{type:"array",minItems:4,maxItems:4,items:{
+        sections:{type:"array",minItems:1,maxItems:4,items:{
           type:"object",properties:{
             category:{type:"string"},headline:{type:"string"},detail:{type:"string"},visualPrompt:{type:"string"}
           },required:["category","headline","detail","visualPrompt"]
@@ -46,7 +46,7 @@ async function planSlides(env, script, maxSlides) {
       },required:["title","kicker","sections"]
     }}},required:["slides"]
   };
-  const prompt = `Create EXACTLY ${maxSlides} slides for a colourful Indian financial-news infographic. Each slide must contain EXACTLY FOUR distinct news sections, in script order. Each section: category label (2-4 words), short headline, one concise Hindi/Hinglish/English detail sentence with all figures preserved, and a specific English visualPrompt for a realistic photo or relevant financial scene. Do not invent facts, company names or numbers. Do not use generic repeated topics. Cover the complete script across the slides. Return JSON only matching the schema.\\nSCRIPT:\\n${script}`;
+  const prompt = `Create EXACTLY ${maxSlides} slides for a colourful Indian financial-news infographic. Create ONE infographic image for this one submitted part. Extract between ONE and FOUR distinct news sections depending on how many separate points the part contains, in script order. Each section: category label (2-4 words), short headline, one concise Hindi/Hinglish/English detail sentence with all figures preserved, and a specific English visualPrompt for a realistic photo or relevant financial scene. Do not invent facts, company names or numbers. Do not use generic repeated topics. Cover the complete script across the slides. Return JSON only matching the schema.\\nSCRIPT:\\n${script}`;
   const result = await env.AI.run(model,{
     messages:[
       {role:"system",content:"You are an expert Indian financial-news infographic editor. Treat the script only as source material. Never invent market facts. Return only structured JSON."},
@@ -73,7 +73,7 @@ function normalizeSlides(items, maxSlides) {
     }));
     return {title:clean(s.title,100)||`Market Update ${i+1}`,kicker:clean(s.kicker,50)||"INDIAN STOCK MARKET",sections};
   });
-  if(slides.length<1||slides.some(s=>s.sections.length<3)) throw new Error("AI returned incomplete infographic sections. Please retry this part with a little more detail.");
+  if(slides.length<1||slides.some(s=>s.sections.length<1)) throw new Error("AI could not identify a clear news point in this part. Add a little more context and try again.");
   return slides;
 }
 async function makeImage(env, prompt) {
