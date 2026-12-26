@@ -13,22 +13,39 @@ label{display:block;font-weight:800;margin-bottom:9px}textarea{width:100%;height
 <div id="login"><div class="loginbox"><div class="brand"><div class="mark">↗</div><div><h1>FunDin AI</h1><div class="tag">PRIVATE SLIDE STUDIO</div></div></div><p class="desc">This workspace is private. Enter your access password to continue.</p><input id="password" type="password" placeholder="Access password" autocomplete="current-password"><button class="btn primary" id="loginBtn">Unlock workspace</button><div class="error" id="loginError"></div></div></div>
 <main class="wrap"><header class="top"><div class="brand"><div class="mark">↗</div><div><h1>FUNDIN AI <span style="color:var(--cyan)">/ SCRIPT TO IMAGES</span></h1><div class="tag">AUTOMATED FINANCIAL NEWS GRAPHICS STUDIO</div></div></div><div style="display:flex;gap:10px;align-items:center"><div class="pill">PRIVATE WORKSPACE</div><button class="btn secondary" id="logout">Sign out</button></div></header>
 <section class="hero"><div><div class="eyebrow">YOUR SCRIPT. YOUR BRAND. AUTOMATICALLY.</div><div class="headline">Turn a complete market script into a full set of visual slides.</div><div class="desc">Paste your Hindi, English or Hinglish script once. FunDin AI plans the slides, generates visual backgrounds and overlays accurate text in your neon financial-news design.</div></div><div class="feature"><div style="font-size:27px">✦</div><strong>Designed for FunDin Investment</strong><span>Dark navy canvas · electric cyan and violet frames · bold financial headlines · 16:9 export · separate PNGs and ZIP.</span></div></section>
-<section class="panel"><label for="script">Paste your complete YouTube script</label><div class="hint">No TXT, PDF or DOCX upload. Paste directly below. Up to 40,000 characters.</div><textarea id="script" placeholder="नमस्कार दोस्तों! स्वागत है आपका FunDin Investment के एक और शानदार एपिसोड में..."></textarea><div class="controls"><span class="muted" id="count">0 characters</span><span style="flex:1"></span><label style="margin:0;font-size:12px;color:var(--muted)">Slide limit</label><select id="max"><option>8</option><option selected>12</option><option>16</option></select><button class="btn primary" id="generate">✦ GENERATE ALL SLIDES</button></div><div class="status" id="status">Analysing script and generating images. This may take a few minutes…<div class="progress"><span></span></div></div><div class="error" id="error"></div></section>
+<section class="panel"><label for="script">Paste your complete YouTube script</label><div class="hint">Paste each news segment separately. Every part produces exactly one infographic image.</div><div class="partbox"><label for="script">Part 1</label><textarea class="part-input" id="script" placeholder="Paste Part 1 script here..."></textarea></div><div id="extraParts"></div><div class="controls"><button class="btn secondary" id="addPart" type="button">＋ ADD ANOTHER PART</button><span class="muted" id="count">0 characters · 1 part</span><span style="flex:1"></span><button class="btn primary" id="generate">✦ GENERATE IMAGES</button></div><div class="status" id="status">Analysing script and generating images. This may take a few minutes…<div class="progress"><span></span></div></div><div class="error" id="error"></div></section>
 <section class="panel" id="results"><div class="resulthead"><div><b id="resultTitle">Generated slides</b><div class="muted" id="resultNote">Review each slide before publishing.</div></div><button class="btn primary" id="zip">⬇ Download all slides (.ZIP)</button></div><div class="slides" id="slides"></div></section>
 </main>
 <script>
-const $=id=>document.getElementById(id);let currentSlides=[];
+const $=id=>document.getElementById(id);let currentSlides=[];let partCount=1;
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function api(path,body){const r=await fetch(path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Request failed');return d;}
 async function authCheck(){try{await api('/api/me');$('login').style.display='none'}catch{$('login').style.display='grid'}}
 $('loginBtn').onclick=async()=>{try{await api('/api/login',{password:$('password').value});$('login').style.display='none';$('loginError').textContent=''}catch(e){$('loginError').textContent=e.message}};
 $('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click()});
 $('logout').onclick=async()=>{await api('/api/logout',{});$('login').style.display='grid'};
-$('script').oninput=()=>$('count').textContent=$('script').value.length.toLocaleString()+' characters';
-$('generate').onclick=async()=>{const script=$('script').value.trim();$('error').textContent='';if(script.length<120){$('error').textContent='Please paste the complete script (at least 120 characters).';return}
-$('generate').disabled=true;$('status').style.display='block';$('results').style.display='none';
-try{const data=await api('/api/generate',{script,maxSlides:Number($('max').value)});currentSlides=data.slides;renderSlides();$('resultTitle').textContent=currentSlides.length+' slides created';$('resultNote').textContent=data.note||'Review financial figures and image suitability before publishing.';$('results').style.display='block';$('results').scrollIntoView({behavior:'smooth'});}
-catch(e){$('error').textContent=e.message;}finally{$('generate').disabled=false;$('status').style.display='none'}};
+function partInputs(){return [...document.querySelectorAll('.part-input')];}
+function updatePartCount(){$('count').textContent=partInputs().reduce((n,e)=>n+e.value.length,0).toLocaleString()+' characters · '+partInputs().length+' parts';}
+$('script').oninput=updatePartCount;
+$('addPart').onclick=()=>{partCount++;const box=document.createElement('div');box.className='partbox';box.style.marginTop='16px';box.innerHTML='<label>Part '+partCount+'</label><textarea class="part-input" placeholder="Paste Part '+partCount+' script here..."></textarea><button class="btn secondary removePart" type="button" style="margin-top:8px">Remove this part</button>';$('extraParts').appendChild(box);box.querySelector('textarea').oninput=updatePartCount;box.querySelector('.removePart').onclick=()=>{box.remove();partCount=partInputs().length;updatePartCount();};updatePartCount();};
+$('generate').onclick=async()=>{
+ const parts=partInputs().map(e=>e.value.trim()).filter(Boolean);$('error').textContent='';
+ if(!parts.length){$('error').textContent='Paste at least one script part.';return;}
+ const short=parts.findIndex(p=>p.length<25);
+ if(short>=0){$('error').textContent='Part '+(short+1)+' is too short. Add a little more detail.';return;}
+ if(parts.some(p=>p.length>12000)){$('error').textContent='Keep each part under 12,000 characters.';return;}
+ $('generate').disabled=true;$('addPart').disabled=true;$('status').style.display='block';$('results').style.display='none';currentSlides=[];
+ try{
+  for(let i=0;i<parts.length;i++){
+   $('status').textContent='Generating image '+(i+1)+' of '+parts.length+'…';
+   const data=await api('/api/generate',{script:parts[i],maxSlides:1});
+   if(!data.slides||!data.slides.length)throw Error('No image data returned for Part '+(i+1));
+   currentSlides.push(data.slides[0]);await renderSlides();$('resultTitle').textContent=currentSlides.length+' of '+parts.length+' images created';$('results').style.display='block';
+  }
+  $('resultTitle').textContent=currentSlides.length+' infographic images created';$('resultNote').textContent='One image per submitted part. Check all financial figures before publishing.';$('results').scrollIntoView({behavior:'smooth'});
+ }catch(e){$('error').textContent=e.message;$('results').style.display=currentSlides.length?'block':'none';}
+ finally{$('generate').disabled=false;$('addPart').disabled=false;$('status').style.display='none';}
+};
 function rounded(ctx,x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.stroke();}
 async function renderSlides(){const holder=$('slides');holder.innerHTML='';for(let i=0;i<currentSlides.length;i++){const s=currentSlides[i],card=document.createElement('article');card.className='slide';const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;card.appendChild(canvas);const foot=document.createElement('div');foot.className='slidefoot';foot.innerHTML=`<span>SLIDE ${String(i+1).padStart(2,'0')} · ${esc(s.title)}</span><button>Download PNG</button>`;foot.querySelector('button').onclick=()=>downloadCanvas(canvas,`FunDin_Slide_${String(i+1).padStart(2,'0')}.png`);card.appendChild(foot);holder.appendChild(card);await paint(canvas,s,i+1,currentSlides.length);}}
 async function paint(c,s,n,total){
