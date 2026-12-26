@@ -113,38 +113,57 @@ async function imageDataUri(out) {
   if (out instanceof ArrayBuffer) return bytesToDataUri(new Uint8Array(out));
   throw new Error("Image model returned an unsupported response.");
 }
-async function makeImage(env, prompt) {
-  const fullPrompt = `${STYLE_GUIDE} Specific subject and scene: ${clean(prompt, 500)}. Avoid generic stock-photo clichés; make the visual unmistakably about this exact company, sector, event, or market concept without inventing readable brand marks.`;
-  // Primary: newer FLUX.2 Klein 4B. It runs at a fixed four steps and uses multipart input.
-  try {
-    const form = new FormData();
-    form.append("prompt", fullPrompt);
-    form.append("width", "768");
-    form.append("height", "432");
-    form.append("seed", String(Math.floor(Math.random() * 2147483647)));
-    const serialized = new Response(form);
-    const out = await env.AI.run("@cf/black-forest-labs/flux-2-klein-4b", {
-      multipart: {
-        body: serialized.body,
-        contentType: serialized.headers.get("content-type")
-      }
-    });
-    return await imageDataUri(out);
-  } catch (primaryError) {
-    // Secondary: FLUX.1 Schnell remains a lightweight fallback on the same free Workers AI allocation.
-    try {
-      const out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
-        prompt: fullPrompt,
-        width: 768,
-        height: 432,
-        num_steps: 4,
-        seed: Math.floor(Math.random() * 2147483647)
-      });
-      return await imageDataUri(out);
-    } catch (fallbackError) {
-      throw new Error("Both image models failed. FLUX.2: " + String(primaryError.message || primaryError).slice(0,100) + "; FLUX.1: " + String(fallbackError.message || fallbackError).slice(0,100));
+async function runFluxMultipart(env, model, prompt, options={}) {
+  const form = new FormData();
+  form.append("prompt", prompt);
+  form.append("width", String(options.width || 768));
+  form.append("height", String(options.height || 432));
+  if (options.steps) form.append("steps", String(options.steps));
+  if (options.guidance) form.append("guidance", String(options.guidance));
+  form.append("seed", String(Math.floor(Math.random() * 2147483647)));
+  const serialized = new Response(form);
+  const out = await env.AI.run(model, {
+    multipart: {
+      body: serialized.body,
+      contentType: serialized.headers.get("content-type")
     }
+  });
+  return await imageDataUri(out);
+}
+async function makeImage(env, prompt) {
+  const fullPrompt = `${STYLE_GUIDE}
+Create a single premium editorial photograph, NOT an infographic and NOT a collage.
+News subject: ${clean(prompt, 700)}.
+Visual direction: authentic Indian business and financial journalism, a specific recognizable real-world scene, natural human expressions where relevant, believable Indian locations and details, premium Reuters/Bloomberg-style editorial photography, sophisticated composition, controlled cinematic lighting, crisp focal subject, realistic materials and skin, subtle depth of field.
+Composition: landscape 16:9, one dominant subject, clear visual hierarchy, leave some uncluttered negative space, avoid tiny objects and busy backgrounds.
+Strict exclusions: no text, no letters, no numbers, no fake charts, no logos, no watermark, no borders, no UI, no split-screen, no four-panel layout, no generic stock-photo handshake, no random money flying in the air.`;
+  const errors = [];
+  // Quality-first primary: FLUX.2 Dev supports more inference steps and is documented
+  // by Cloudflare as its high-fidelity, highly realistic image model.
+  try {
+    return await runFluxMultipart(env, "@cf/black-forest-labs/flux-2-dev", fullPrompt, {
+      width: 768, height: 432, steps: 25, guidance: 4
+    });
+  } catch (e) {
+    errors.push("FLUX.2 Dev: " + String(e.message || e).slice(0, 100));
   }
+  // Better-quality distilled fallback. It runs at its fixed four-step setting.
+  try {
+    return await runFluxMultipart(env, "@cf/black-forest-labs/flux-2-klein-9b", fullPrompt, {
+      width: 768, height: 432
+    });
+  } catch (e) {
+    errors.push("FLUX.2 Klein 9B: " + String(e.message || e).slice(0, 100));
+  }
+  // Lowest-cost fallback keeps generation available if the higher quality models fail.
+  try {
+    return await runFluxMultipart(env, "@cf/black-forest-labs/flux-2-klein-4b", fullPrompt, {
+      width: 768, height: 432
+    });
+  } catch (e) {
+    errors.push("FLUX.2 Klein 4B: " + String(e.message || e).slice(0, 100));
+  }
+  throw new Error(errors.join("; "));
 }
 
 export default {
