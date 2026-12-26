@@ -166,7 +166,7 @@ async function commonsImage(prompt) {
   const pages=Object.values(data?.query?.pages||{});
   const allowed=pages.map(p=>({page:p,info:p.imageinfo?.[0]})).filter(x=>{
     const info=x.info,license=stripHtml(info?.extmetadata?.LicenseShortName?.value||"").toLowerCase();
-    return info && /^image\\/(jpeg|png|webp)$/i.test(info.mime||"") && (info.width||0)>=800 &&
+    return info && /^image\/(jpeg|png|webp)$/i.test(info.mime||"") && (info.width||0)>=800 &&
       (!license.includes("nc") && !license.includes("nd") && (license.includes("cc by") || license.includes("cc0") || license.includes("public domain") || license.startsWith("pd")));
   });
   for(const item of allowed.slice(0,5)){
