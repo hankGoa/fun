@@ -82,6 +82,11 @@ async function paint(c,s,n,total){
        x.drawImage(im,ix+(iw-dw)/2,iy+(ih-dh)/2,dw,dh);
      } else drawFallbackVisual(x,ix,iy,iw,ih,col,shade,p.category);
    } else drawFallbackVisual(x,ix,iy,iw,ih,col,shade,p.category);
+   if(p.imageCredit){
+     const credit=String(p.imageCredit).slice(0,100);
+     x.fillStyle='rgba(0,0,0,.72)';x.fillRect(ix,iy+ih-30,iw,30);
+     x.fillStyle='#f2f5fa';x.font='16px Arial';x.textAlign='left';x.fillText('PHOTO: '+credit,ix+12,iy+ih-9,iw-24);
+   }
    x.restore();
    const tx=ix+imgW+2,tw=right-20;
    x.fillStyle='#02050d';x.fillRect(tx,y+7,tw,rowH-14);
