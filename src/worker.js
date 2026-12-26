@@ -87,24 +87,30 @@ function normalizeSlides(items, maxSlides) {
   if(slides.length<1||slides.some(s=>s.sections.length<1)) throw new Error("AI could not identify a clear news point in this part. Add a little more context and try again.");
   return slides;
 }
+function imageMimeFromBase64(value) {
+  if (value.startsWith("/9j/")) return "image/jpeg";
+  if (value.startsWith("iVBOR")) return "image/png";
+  if (value.startsWith("UklGR")) return "image/webp";
+  return "application/octet-stream";
+}
+function bytesToDataUri(bytes) {
+  let binary = "";
+  for (let i=0;i<bytes.length;i+=0x8000) binary += String.fromCharCode(...bytes.subarray(i,i+0x8000));
+  const encoded = btoa(binary);
+  const mime = bytes[0]===0xff && bytes[1]===0xd8 ? "image/jpeg" :
+    bytes[0]===0x89 && bytes[1]===0x50 ? "image/png" :
+    bytes[0]===0x52 && bytes[1]===0x49 ? "image/webp" : "application/octet-stream";
+  if (mime==="application/octet-stream") throw new Error("Image model returned an unknown image format.");
+  return `data:${mime};base64,${encoded}`;
+}
 async function imageDataUri(out) {
   if (out?.image && typeof out.image === "string") {
-    // Workers AI FLUX image models return JPEG bytes encoded as base64.
-    return "data:image/jpeg;base64," + out.image;
+    const mime=imageMimeFromBase64(out.image);
+    if (mime==="application/octet-stream") throw new Error("Image model returned an unknown base64 image format.");
+    return `data:${mime};base64,${out.image}`;
   }
-  if (out instanceof ReadableStream) {
-    const buffer = await new Response(out).arrayBuffer();
-    const bytes = new Uint8Array(buffer);
-    let binary = "";
-    for (let i=0;i<bytes.length;i+=0x8000) binary += String.fromCharCode(...bytes.subarray(i,i+0x8000));
-    return "data:image/jpeg;base64," + btoa(binary);
-  }
-  if (out instanceof ArrayBuffer) {
-    const bytes = new Uint8Array(out);
-    let binary = "";
-    for (let i=0;i<bytes.length;i+=0x8000) binary += String.fromCharCode(...bytes.subarray(i,i+0x8000));
-    return "data:image/jpeg;base64," + btoa(binary);
-  }
+  if (out instanceof ReadableStream) return bytesToDataUri(new Uint8Array(await new Response(out).arrayBuffer()));
+  if (out instanceof ArrayBuffer) return bytesToDataUri(new Uint8Array(out));
   throw new Error("Image model returned an unsupported response.");
 }
 async function makeImage(env, prompt) {
