@@ -124,7 +124,10 @@ function normalizeSlides(items, maxSlides) {
       detail:clean(p.detail,180)||"See the script for full details.",
       visualPrompt:clean(p.visualPrompt,240)||"Indian financial news editorial photograph"
     }));
-    return {title:clean(s.title,100)||`Market Update ${i+1}`,kicker:clean(s.kicker,50)||"INDIAN STOCK MARKET",sections};
+    const rawTitle=clean(s.title,100);
+    const titleIsGeneric=!rawTitle || /^(market update|indian stock market|stock market today|daily market update)$/i.test(rawTitle);
+    const lead=sections.find(p=>p.headline)?.headline;
+    return {title:titleIsGeneric?(lead||"Indian Stock Market Today"):rawTitle,kicker:clean(s.kicker,50)||"INDIAN STOCK MARKET",sections};
   });
   if(slides.length<1||slides.some(s=>s.sections.length<1)) throw new Error("AI could not identify a clear news point in this part. Add a little more context and try again.");
   return slides;
