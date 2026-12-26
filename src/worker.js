@@ -46,10 +46,23 @@ async function planSlides(env, script, maxSlides) {
       },required:["title","kicker","sections"]
     }}},required:["slides"]
   };
-  const prompt = `Create EXACTLY ${maxSlides} slides for a colourful Indian financial-news infographic. Create ONE infographic image for this one submitted part. Extract between ONE and FOUR distinct news sections depending on how many separate points the part contains, in script order. Each section: category label (2-4 words), short headline, one concise Hindi/Hinglish/English detail sentence with all figures preserved, and a specific English visualPrompt for a realistic photo or relevant financial scene. Do not invent facts, company names or numbers. Do not use generic repeated topics. Cover the complete script across the slides. Return JSON only matching the schema.\\nSCRIPT:\\n${script}`;
+  const prompt = `Create EXACTLY ${maxSlides} infographic slide for an Indian financial-news channel. The script is SOURCE MATERIAL, not copy to paste verbatim.
+EDITORIAL EXTRACTION RULES:
+- Extract only actual news, market movements, company announcements, sector developments, data and investor-relevant facts.
+- IGNORE greetings, presenter introductions, channel welcomes, date announcements, subscribe/like requests, transitions, sign-offs and promotional calls-to-action. Never turn these into a news section.
+- Do not use phrases such as "Namaskar doston", "welcome", "aaj hum", "video ko end tak dekhiye" as headlines or details.
+- Create 3 or 4 distinct sections when the source contains enough factual points; otherwise create only the number of genuine points available. Never pad with generic "Key market development".
+- Every section must cover a DIFFERENT factual point in the original script order. No repeated categories, headlines or details.
+- Preserve all stock names, company names, figures, percentages, dates and currency exactly as stated. Do not invent facts or numbers.
+- Each category: concise 2-3 word label. Each headline: concise, specific, maximum 7 words. Each detail: one clear Hindi/Hinglish sentence, maximum 18 words, with key figures preserved.
+- visualPrompt: specific English editorial-photo prompt describing the actual subject, company/sector or market event. No generic businessman, presenter, handshake or abstract arrows unless the story is actually about that.
+- If no real financial-news fact exists in the script, return one section with headline "No news item found" and detail "Add a factual market or company update to generate this slide."
+Return JSON only matching the schema.
+SCRIPT:
+${script}`;
   const result = await env.AI.run(model,{
     messages:[
-      {role:"system",content:"You are an expert Indian financial-news infographic editor. Treat the script only as source material. Never invent market facts. Return only structured JSON."},
+      {role:"system",content:"You are a strict financial-news editor. Ignore presenter greetings and promotional language. Extract only distinct factual news points. Never fabricate facts, duplicate content, or use generic filler. Return only structured JSON."},
       {role:"user",content:prompt}
     ],
     response_format:{type:"json_schema",json_schema:schema},
