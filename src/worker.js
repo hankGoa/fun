@@ -26,7 +26,7 @@ async function makeSession(secret) {
 function json(data, status=200, headers={}) {
   return new Response(JSON.stringify(data), {status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",...headers}});
 }
-function clean(s,n=130) { return String(s||"").replace(/\s+/g," ").trim().slice(0,n); }
+function clean(s,n=130) { return String(s||"").replace(/```[\s\S]*?```/g," ").replace(/^\s{0,3}#{1,6}\s*/gm,"").replace(/\*\*|__|\*|_|~~|`/g,"").replace(/\s+/g," ").trim().slice(0,n); }
 
 const STYLE_GUIDE = `Create a photorealistic premium editorial photograph for a leading Indian business-news channel. High-end commercial photography, authentic Indian financial-market context, dramatic but natural studio lighting, rich realistic textures, clear focal subject, sophisticated composition, strong depth, crisp details, cinematic color grading, visually striking and specific to the requested news. Compose as a wide 16:9 photograph with the important subject centered and readable when cropped into a horizontal strip. Absolutely no text, typography, letters, numbers, charts with fake values, logos, watermarks, borders, UI, or collage.`;
 
